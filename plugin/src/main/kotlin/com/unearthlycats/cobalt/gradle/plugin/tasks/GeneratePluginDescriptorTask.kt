@@ -1,4 +1,4 @@
-package org.allaymc.gradle.plugin.tasks
+package com.unearthlycats.cobalt.gradle.plugin.tasks
 
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.builtins.MapSerializer
@@ -6,8 +6,8 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
-import org.allaymc.gradle.plugin.data.PluginDependency
-import org.allaymc.gradle.plugin.data.PluginDescriptor
+import com.unearthlycats.cobalt.gradle.plugin.data.PluginDependency
+import com.unearthlycats.cobalt.gradle.plugin.data.PluginDescriptor
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty

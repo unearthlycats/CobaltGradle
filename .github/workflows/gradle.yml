@@ -1,12 +1,10 @@
-name: Publish
+name: CobaltGradle Build
 
 on:
   push:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-  release:
-    types: [ published ]
 
 jobs:
   build:
@@ -36,11 +34,5 @@ jobs:
       - name: Build
         run: |
           chmod +x gradlew
-          ./gradlew build
-
-      - name: Publish to Gradle Plugin Portal
-        if: github.event_name == 'release' && github.event.action == 'published' && github.repository == 'AllayMC/AllayGradle'
-        run: ./gradlew :plugin:publishPlugins
-        env:
-          GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
-          GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
+          ./gradlew clean build
+          ./gradlew -p plugin clean build publishToMavenLocal

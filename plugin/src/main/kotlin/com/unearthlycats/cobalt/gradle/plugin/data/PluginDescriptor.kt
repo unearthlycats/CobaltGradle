@@ -1,4 +1,4 @@
-package org.allaymc.gradle.plugin.data
+package com.unearthlycats.cobalt.gradle.plugin.data
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable

@@ -1,6 +1,6 @@
-package org.allaymc.gradle.plugin.dsl
+package com.unearthlycats.cobalt.gradle.plugin.dsl
 
-import org.allaymc.gradle.plugin.data.PluginDependency
+import com.unearthlycats.cobalt.gradle.plugin.data.PluginDependency
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property

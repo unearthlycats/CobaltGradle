@@ -1,6 +1,6 @@
-package org.allaymc.gradle.plugin.tasks
+package com.unearthlycats.cobalt.gradle.plugin.tasks
 
-import org.allaymc.gradle.plugin.Constants
+import com.unearthlycats.cobalt.gradle.plugin.Constants
 import org.gradle.api.file.Directory
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.Property
@@ -14,7 +14,7 @@ abstract class RunServerTask : JavaExec() {
     abstract val pluginJar: RegularFileProperty
 
     @get:Input
-    abstract val serverVersion: Property<String>
+    abstract val serverDependency: Property<String>
 
     @get:OutputDirectory
     val cwd: Provider<Directory> = project.layout.buildDirectory.dir("run")
@@ -29,8 +29,7 @@ abstract class RunServerTask : JavaExec() {
     override fun exec() {
         pluginJar.loadTo("plugins")
 
-        val notation = "${Constants.DEPENDENCY_GROUP}:server:${serverVersion.get()}"
-        val server = project.dependencies.create(notation)
+        val server = project.dependencies.create(serverDependency.get())
         classpath = project.files(project.configurations.detachedConfiguration(server).resolve())
         workingDir = cwd.get().asFile
         super.exec()

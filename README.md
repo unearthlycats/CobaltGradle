@@ -1,85 +1,133 @@
-# Allay Gradle Plugin
+# CobaltGradle
 
-[![Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/org.allaymc.gradle.plugin)](https://plugins.gradle.org/plugin/org.allaymc.gradle.plugin)
-[![License](https://img.shields.io/github/license/allaymc/allaygradle)](LICENSE)
+CobaltGradle is a Gradle plugin for developing plugins for Cobalt and Allay servers. It retains the original Allay plugin-development workflow while allowing projects to compile against the separately published Cobalt API.
 
-A Gradle plugin designed to boost Allay plugin development!
+## Features
 
-## Feature
+- Adds the API or server dependency to a plugin project without bundling it into the plugin jar.
+- Generates `plugin.json` from project and plugin metadata.
+- Builds a shaded plugin jar, with support for the Shadow plugin when it is already applied.
+- Provides a `runServer` task for launching a local test server.
+- Publishes the Gradle plugin artifact through JitPack.
 
-- Automatically configure the maven dependencies and repositories needed to develop allay plugins.
-- Automatically generate the plugin descriptor (plugin.json) based on the project's metadata.
-- Use the `runServer` task to quickly build and debug your plugin.
+## Install the Gradle plugin
 
-## Quick Start
+CobaltGradle is published as the `plugin` module of this repository:
 
-It is pretty simple to use this plugin. Just add the following code to your `build.gradle.kts` file:
-
-```kt
-plugins {
-    id("java-library")
-    id("org.allaymc.gradle.plugin").version("0.2.1")
-}
-
-group = "org.allaymc.gradle.sample"
-version = "0.1.0"
-description = "Test plugin for AllayGradle!"
-
-allay {
-    // API version (required if `apiOnly = true`).
-    api = "0.16.0"
-
-    // Set this field to `false` to access the server module to use the internal APIs. However, this is not
-    // recommended as internal APIs can change at any time.
-    // The default value is `true`.
-    apiOnly = true
-
-    // Specify the server version used in the `runServer` task. This will also be the dependency version if
-    // `apiOnly` is set to `false`. If this field is set to `null`, the latest server version will be used.
-    // The default value is `null`.
-    server = null
-
-    // Whether to generate the plugin descriptor (plugin.json).
-    // The default value is `true`.
-    generatePluginDescriptor = true
-
-    // Configure the plugin descriptor (plugin.json).
-    // This would be ignored if `generatePluginDescriptor` is set to `false`.
-    plugin {
-        entrance = "org.allaymc.gradle.sample.TestPlugin"
-        // Or use the relative path if the project's group is set.
-        // entrance = ".TestPlugin"
-
-        apiVersion = ">=0.16.0"
-        // `api = ">=0.16.0" is equivalent here.
-        
-        authors += "Cdm2883"
-        website = "https://github.com/AllayMC/AllayGradle"
-        
-        // By default, the following fields are set to the project's group, version, and description.
-        // However, you can override them if you want.
-        // name = "..."
-        // version = "..."
-        // description = "..."
+```kotlin
+// settings.gradle.kts
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven("https://jitpack.io")
+    }
+    resolutionStrategy {
+        eachPlugin {
+            if (requested.id.id == "com.unearthlycats.cobalt.gradle") {
+                useModule("com.github.unearthlycats.CobaltGradle:plugin:${requested.version}")
+            }
+        }
     }
 }
 ```
 
-## Run Server Task
+```kotlin
+// build.gradle.kts
+plugins {
+    id("com.unearthlycats.cobalt.gradle") version "0.1.0"
+}
+```
 
-The plugin provides a `runServer` task to quickly build and debug your plugin, which will do the following things:
+## Use the Cobalt API
 
-- Build your plugin into a shadow jar.
-- Copy the generated shadow jar from the build output to the test server's plugins directory (`build/run/plugins`).
-- Launch a test server in the `build/run/server` directory. Your plugin will be loaded along with the test server.
+The Cobalt API is a separate project and artifact: [`unearthlycats/Cobalt`](https://github.com/unearthlycats/Cobalt). JitPack's multi-module coordinates for its `api` module are `com.github.unearthlycats.Cobalt:api:<tag>`. The published `0.1.0` artifact is available and declares its API dependencies transitively.
 
-## Shadow Jar Task
+For a regular Java or Kotlin project, use it as a compile-only dependency:
 
-The plugin provides a basic `shadowJar` task if neither `com.gradle.up` nor `com.github.johnrengelman.shadow` plugin is
-applied, which handles the fundamental jar building and dependency shading functionality.
+**Maven**
 
-For more information about the Allay project, please refer to https://docs.allaymc.org/.
+```xml
+<repositories>
+  <repository>
+    <id>jitpack.io</id>
+    <url>https://jitpack.io</url>
+  </repository>
+</repositories>
 
-## 🎫 License
+<dependencies>
+  <dependency>
+    <groupId>com.github.unearthlycats.Cobalt</groupId>
+    <artifactId>api</artifactId>
+    <version>0.1.0</version>
+    <scope>provided</scope>
+  </dependency>
+</dependencies>
+```
 
-Copyright **© 2023-2025 AllayMC**, all rights reserved. Project content is open source under the LGPL-3.0 license.
+**Gradle Kotlin DSL**
+
+```kotlin
+repositories {
+    maven("https://jitpack.io")
+}
+
+dependencies {
+    compileOnly("com.github.unearthlycats.Cobalt:api:0.1.0")
+}
+```
+
+When using CobaltGradle, configure the Cobalt repository tag separately from `api`, which continues to describe the API compatibility version written to `plugin.json`:
+
+```kotlin
+allay {
+    api = "0.30.0"
+    cobaltApiVersion = "0.1.0"
+    apiOnly = true
+
+    plugin {
+        name = "ExamplePlugin"
+        entrance = "example.ExamplePlugin"
+        apiVersion = ">=0.30.0"
+        authors += "YourName"
+    }
+}
+```
+
+Set `apiOnly = false` to compile against Cobalt's `server` module instead. In Cobalt mode, `runServer` uses the Cobalt API tag by default; set `server` to override the Cobalt server tag. Leave `cobaltApiVersion` unset to retain the original Allay behavior, where `api` selects `org.allaymc.allay:api` and `server` selects `org.allaymc.allay:server`.
+
+The API's documented plugin lifecycle uses `org.allaymc.api.plugin.Plugin`:
+
+```kotlin
+package example
+
+import org.allaymc.api.plugin.Plugin
+
+class ExamplePlugin : Plugin() {
+    override fun onLoad() = pluginLogger.info("ExamplePlugin loaded!")
+    override fun onEnable() = pluginLogger.info("ExamplePlugin enabled!")
+    override fun onDisable() = pluginLogger.info("ExamplePlugin disabled!")
+}
+```
+
+The API dependency is `compileOnly`; do not shade the server API into the plugin jar. The API classes and their transitive compile-time dependencies come from the API artifact, not a local reimplementation in CobaltGradle.
+
+## Build and publish
+
+Run the complete project and publication checks with Java 21:
+
+```shell
+./gradlew clean build
+./gradlew -p plugin clean build publishToMavenLocal
+```
+
+JitPack publishes this Gradle plugin as:
+
+```text
+com.github.unearthlycats.CobaltGradle:plugin:<version>
+```
+
+Push a version tag to the `unearthlycats/CobaltGradle` repository; consumers can use that tag as `<version>`. JitPack also supports commit SHA versions and branch snapshots such as `main-SNAPSHOT`. The repository's `jitpack.yml` sets Java 21 and builds the standalone plugin build, including its Maven publication. No Maven Central credentials are required.
+
+## License and attribution
+
+This fork retains the upstream project's LGPL-3.0 license and attribution. CobaltGradle is maintained separately from both Allay and the Cobalt API project.

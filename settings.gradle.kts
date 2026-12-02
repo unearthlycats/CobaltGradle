@@ -1,4 +1,4 @@
-rootProject.name = "AllayGradle"
+rootProject.name = "CobaltGradle"
 
 pluginManagement {
     repositories {

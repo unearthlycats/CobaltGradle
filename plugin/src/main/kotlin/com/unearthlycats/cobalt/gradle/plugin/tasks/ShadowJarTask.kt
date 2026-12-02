@@ -1,6 +1,6 @@
-package org.allaymc.gradle.plugin.tasks
+package com.unearthlycats.cobalt.gradle.plugin.tasks
 
-import org.allaymc.gradle.plugin.Constants
+import com.unearthlycats.cobalt.gradle.plugin.Constants
 import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.tasks.SourceSetContainer
 import org.gradle.api.tasks.bundling.Jar

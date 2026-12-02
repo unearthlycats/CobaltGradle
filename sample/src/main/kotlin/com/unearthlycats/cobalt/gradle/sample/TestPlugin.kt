@@ -1,4 +1,4 @@
-package org.allaymc.gradle.sample
+package com.unearthlycats.cobalt.gradle.sample
 
 import org.allaymc.api.plugin.Plugin
 

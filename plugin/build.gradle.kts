@@ -1,12 +1,14 @@
 plugins {
     `kotlin-dsl`
-    alias(libs.plugins.gradle.plugin.publish)
-    alias(libs.plugins.kotlin.jvm)
+    `java-gradle-plugin`
+    `maven-publish`
     alias(libs.plugins.kotlinx.serialization)
 }
 
-group = "org.allaymc"
-version = libs.versions.allay.gradle.get()
+group = "com.github.unearthlycats.CobaltGradle"
+version = providers.environmentVariable("VERSION")
+    .orElse(libs.versions.cobalt.gradle)
+    .get()
 
 repositories {
     mavenCentral()
@@ -16,18 +18,47 @@ repositories {
 dependencies {
     implementation(gradleApi())
     implementation(libs.kotlinx.serialization.json)
+    testImplementation(gradleTestKit())
+    testImplementation(kotlin("test-junit"))
 }
 
 gradlePlugin {
-    website = "https://github.com/AllayMC/AllayGradle"
-    vcsUrl = "https://github.com/AllayMC/AllayGradle.git"
     plugins {
-        create("allayGradlePlugin") {
-            id = libs.plugins.allay.gradle.get().pluginId
-            displayName = "Gradle plugin for AllayMC"
-            description = "A Gradle plugin designed to boost Allay plugin development!"
-            tags = listOf("minecraft", "allaymc", "minecraft-plugin", "bedrock")
-            implementationClass = "org.allaymc.gradle.plugin.AllayPlugin"
+        create("cobaltGradlePlugin") {
+            id = libs.plugins.cobalt.gradle.get().pluginId
+            implementationClass = "com.unearthlycats.cobalt.gradle.plugin.CobaltGradlePlugin"
         }
     }
+}
+
+publishing {
+    publications {
+        withType<MavenPublication>().configureEach {
+            if (name == "pluginMaven") {
+                pom {
+                    name.set("CobaltGradle")
+                    description.set("A Gradle plugin for developing Cobalt and Allay server plugins.")
+                    url.set("https://github.com/unearthlycats/CobaltGradle")
+
+                    licenses {
+                        license {
+                            name.set("GNU Lesser General Public License, Version 3")
+                            url.set("https://www.gnu.org/licenses/lgpl-3.0.html")
+                        }
+                    }
+
+                    scm {
+                        connection.set("scm:git:git://github.com/unearthlycats/CobaltGradle.git")
+                        developerConnection.set("scm:git:ssh://github.com/unearthlycats/CobaltGradle.git")
+                        url.set("https://github.com/unearthlycats/CobaltGradle")
+                    }
+                }
+
+            }
+        }
+    }
+}
+
+tasks.test {
+    useJUnit()
 }

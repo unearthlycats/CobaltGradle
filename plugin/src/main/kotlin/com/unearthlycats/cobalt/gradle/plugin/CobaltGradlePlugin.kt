@@ -1,9 +1,10 @@
-package org.allaymc.gradle.plugin
+package com.unearthlycats.cobalt.gradle.plugin
 
-import org.allaymc.gradle.plugin.dsl.AllayDslExtension
-import org.allaymc.gradle.plugin.tasks.GeneratePluginDescriptorTask
-import org.allaymc.gradle.plugin.tasks.RunServerTask
-import org.allaymc.gradle.plugin.tasks.ShadowJarTask
+import com.unearthlycats.cobalt.gradle.plugin.dsl.AllayDslExtension
+import com.unearthlycats.cobalt.gradle.plugin.tasks.GeneratePluginDescriptorTask
+import com.unearthlycats.cobalt.gradle.plugin.tasks.RunServerTask
+import com.unearthlycats.cobalt.gradle.plugin.tasks.ShadowJarTask
+import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.jvm.tasks.Jar
@@ -12,7 +13,7 @@ import org.gradle.kotlin.dsl.maven
 import org.gradle.kotlin.dsl.register
 import org.gradle.kotlin.dsl.repositories
 
-class AllayPlugin : Plugin<Project> {
+class CobaltGradlePlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create("allay", AllayDslExtension::class.java, project.objects)
 
@@ -38,16 +39,41 @@ class AllayPlugin : Plugin<Project> {
     private fun afterEvaluate(project: Project, extension: AllayDslExtension) {
         val api = extension.api.orNull
         val server = extension.server.orNull
+        val cobaltApiVersion = extension.cobaltApiVersion.orNull
+        val cobaltServerVersion = server?.takeUnless { it == "+" } ?: cobaltApiVersion
 
-        if ((api?.contains("SNAPSHOT", ignoreCase = true) == true) ||
-            (server?.contains("SNAPSHOT", ignoreCase = true) == true)
+        if (cobaltApiVersion != null && cobaltApiVersion.isBlank()) {
+            throw GradleException("cobaltApiVersion must not be blank.")
+        }
+        if (extension.apiOnly.get() && cobaltApiVersion == null && api.isNullOrBlank()) {
+            throw GradleException("The Allay API version must be configured when apiOnly is enabled.")
+        }
+
+        if (
+            cobaltApiVersion == null &&
+            (api?.contains("SNAPSHOT", ignoreCase = true) == true ||
+                server?.contains("SNAPSHOT", ignoreCase = true) == true)
         ) {
             project.repositories.maven("https://central.sonatype.com/repository/maven-snapshots/")
         }
 
-        val dependency = if (!extension.apiOnly.get())
-            "${Constants.DEPENDENCY_GROUP}:server:${server}"
-        else "${Constants.DEPENDENCY_GROUP}:api:${api}"
+        val dependency = if (cobaltApiVersion != null) {
+            project.repositories.maven(Constants.JITPACK_REPOSITORY) {
+                metadataSources {
+                    mavenPom()
+                    artifact()
+                }
+            }
+            if (extension.apiOnly.get()) {
+                "${Constants.COBALT_DEPENDENCY_GROUP}:api:${cobaltApiVersion}"
+            } else {
+                "${Constants.COBALT_DEPENDENCY_GROUP}:server:${cobaltServerVersion}"
+            }
+        } else if (!extension.apiOnly.get()) {
+            "${Constants.ALLAY_DEPENDENCY_GROUP}:server:${server}"
+        } else {
+            "${Constants.ALLAY_DEPENDENCY_GROUP}:api:${api}"
+        }
         project.dependencies {
             add("compileOnly", dependency)
         }
@@ -64,7 +90,13 @@ class AllayPlugin : Plugin<Project> {
         project.tasks.register<RunServerTask>("runServer") {
             dependsOn(shadowJarTask)
             pluginJar.set(shadowJarTask.flatMap { it.archiveFile })
-            serverVersion.set(server)
+            serverDependency.set(
+                if (cobaltApiVersion != null) {
+                    "${Constants.COBALT_DEPENDENCY_GROUP}:server:${cobaltServerVersion}"
+                } else {
+                    "${Constants.ALLAY_DEPENDENCY_GROUP}:server:${server}"
+                }
+            )
         }
 
         if (extension.generatePluginDescriptor.get()) {

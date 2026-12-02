@@ -34,9 +34,11 @@ pluginManagement {
 ```kotlin
 // build.gradle.kts
 plugins {
-    id("com.unearthlycats.cobalt.gradle") version "0.1.0"
+    id("com.unearthlycats.cobalt.gradle") version "main-SNAPSHOT"
 }
 ```
+
+Use `main-SNAPSHOT` for the latest unreleased DSL updates; use a release tag after one is published.
 
 ## Use the Cobalt API
 
@@ -76,12 +78,11 @@ dependencies {
 }
 ```
 
-When using CobaltGradle, configure the Cobalt repository tag separately from `api`, which continues to describe the API compatibility version written to `plugin.json`:
+Choose the server target with a separate DSL block. Configure Cobalt using its JitPack tag:
 
 ```kotlin
-allay {
-    api = "0.30.0"
-    cobaltApiVersion = "0.1.0"
+cobalt {
+    api = "0.1.0"
     apiOnly = true
 
     plugin {
@@ -93,9 +94,25 @@ allay {
 }
 ```
 
-Set `apiOnly = false` to compile against Cobalt's `server` module instead. In Cobalt mode, `runServer` uses the Cobalt API tag by default; set `server` to override the Cobalt server tag. Leave `cobaltApiVersion` unset to retain the original Allay behavior, where `api` selects `org.allaymc.allay:api` and `server` selects `org.allaymc.allay:server`.
+For stock Allay, use its own block and artifact version:
 
-The API's documented plugin lifecycle uses `org.allaymc.api.plugin.Plugin`:
+```kotlin
+allay {
+    api = "0.17.0"
+    apiOnly = true
+
+    plugin {
+        name = "ExamplePlugin"
+        entrance = "example.ExamplePlugin"
+        apiVersion = ">=0.17.0"
+        authors += "YourName"
+    }
+}
+```
+
+Configure exactly one target per project: Cobalt and Allay expose overlapping API packages, so their artifacts must not be added together. Set `apiOnly = false` to compile against the selected target's `server` module instead. For Cobalt, `api` selects the JitPack release tag and is used for the server unless `server` overrides it. For stock Allay, `api` selects its API artifact version and `server` selects its server version. The nested `plugin` block configures the generated descriptor for whichever target block is selected.
+
+Both APIs use the documented plugin lifecycle in `org.allaymc.api.plugin.Plugin`:
 
 ```kotlin
 package example

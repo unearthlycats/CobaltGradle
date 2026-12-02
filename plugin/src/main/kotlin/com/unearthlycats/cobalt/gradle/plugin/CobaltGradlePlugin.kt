@@ -1,6 +1,7 @@
 package com.unearthlycats.cobalt.gradle.plugin
 
 import com.unearthlycats.cobalt.gradle.plugin.dsl.AllayDslExtension
+import com.unearthlycats.cobalt.gradle.plugin.dsl.CobaltDslExtension
 import com.unearthlycats.cobalt.gradle.plugin.tasks.GeneratePluginDescriptorTask
 import com.unearthlycats.cobalt.gradle.plugin.tasks.RunServerTask
 import com.unearthlycats.cobalt.gradle.plugin.tasks.ShadowJarTask
@@ -15,7 +16,8 @@ import org.gradle.kotlin.dsl.repositories
 
 class CobaltGradlePlugin : Plugin<Project> {
     override fun apply(project: Project) {
-        val extension = project.extensions.create("allay", AllayDslExtension::class.java, project.objects)
+        val allay = project.extensions.create("allay", AllayDslExtension::class.java, project.objects)
+        val cobalt = project.extensions.create("cobalt", CobaltDslExtension::class.java, project.objects)
 
         project.repositories {
             mavenCentral()
@@ -33,43 +35,60 @@ class CobaltGradlePlugin : Plugin<Project> {
             }
         }
 
-        project.afterEvaluate { afterEvaluate(project, extension) }
+        project.afterEvaluate { afterEvaluate(project, allay, cobalt) }
     }
 
-    private fun afterEvaluate(project: Project, extension: AllayDslExtension) {
-        val api = extension.api.orNull
-        val server = extension.server.orNull
-        val cobaltApiVersion = extension.cobaltApiVersion.orNull
-        val cobaltServerVersion = server?.takeUnless { it == "+" } ?: cobaltApiVersion
+    private fun afterEvaluate(
+        project: Project,
+        allay: AllayDslExtension,
+        cobalt: CobaltDslExtension,
+    ) {
+        val api = allay.api.orNull
+        val server = allay.server.orNull
+        val cobaltApiVersion = cobalt.api.orNull
+        val cobaltServerVersion = cobalt.server.orNull ?: cobaltApiVersion
+        val cobaltConfigured = cobalt.api.isPresent || cobalt.server.isPresent || !cobalt.apiOnly.get()
+        val hasAllayTarget = allay.api.isPresent || server != "+" || !allay.apiOnly.get()
 
         if (cobaltApiVersion != null && cobaltApiVersion.isBlank()) {
-            throw GradleException("cobaltApiVersion must not be blank.")
+            throw GradleException("cobalt.api must not be blank.")
         }
-        if (extension.apiOnly.get() && cobaltApiVersion == null && api.isNullOrBlank()) {
-            throw GradleException("The Allay API version must be configured when apiOnly is enabled.")
+        if (cobalt.server.orNull?.isBlank() == true) {
+            throw GradleException("cobalt.server must not be blank.")
         }
-
+        if (cobaltConfigured && hasAllayTarget) {
+            throw GradleException("Configure either allay or cobalt dependencies, not both.")
+        }
+        if (cobaltConfigured && cobalt.apiOnly.get() && cobaltApiVersion.isNullOrBlank()) {
+            throw GradleException("cobalt.api is required when cobalt.apiOnly is enabled.")
+        }
+        if (cobaltConfigured && !cobalt.apiOnly.get() && cobaltServerVersion.isNullOrBlank()) {
+            throw GradleException("cobalt.server or cobalt.api is required when apiOnly is disabled.")
+        }
+        if (!cobaltConfigured && allay.apiOnly.get() && api.isNullOrBlank()) {
+            throw GradleException("allay.api is required when allay.apiOnly is enabled.")
+        }
         if (
-            cobaltApiVersion == null &&
+            !cobaltConfigured &&
             (api?.contains("SNAPSHOT", ignoreCase = true) == true ||
                 server?.contains("SNAPSHOT", ignoreCase = true) == true)
         ) {
             project.repositories.maven("https://central.sonatype.com/repository/maven-snapshots/")
         }
 
-        val dependency = if (cobaltApiVersion != null) {
+        val dependency = if (cobaltConfigured) {
             project.repositories.maven(Constants.JITPACK_REPOSITORY) {
                 metadataSources {
                     mavenPom()
                     artifact()
                 }
             }
-            if (extension.apiOnly.get()) {
+            if (cobalt.apiOnly.get()) {
                 "${Constants.COBALT_DEPENDENCY_GROUP}:api:${cobaltApiVersion}"
             } else {
-                "${Constants.COBALT_DEPENDENCY_GROUP}:server:${cobaltServerVersion}"
+                "${Constants.COBALT_DEPENDENCY_GROUP}:server:$cobaltServerVersion"
             }
-        } else if (!extension.apiOnly.get()) {
+        } else if (!allay.apiOnly.get()) {
             "${Constants.ALLAY_DEPENDENCY_GROUP}:server:${server}"
         } else {
             "${Constants.ALLAY_DEPENDENCY_GROUP}:api:${api}"
@@ -91,27 +110,30 @@ class CobaltGradlePlugin : Plugin<Project> {
             dependsOn(shadowJarTask)
             pluginJar.set(shadowJarTask.flatMap { it.archiveFile })
             serverDependency.set(
-                if (cobaltApiVersion != null) {
-                    "${Constants.COBALT_DEPENDENCY_GROUP}:server:${cobaltServerVersion}"
+                if (cobaltConfigured) {
+                    "${Constants.COBALT_DEPENDENCY_GROUP}:server:$cobaltServerVersion"
                 } else {
                     "${Constants.ALLAY_DEPENDENCY_GROUP}:server:${server}"
                 }
             )
         }
 
-        if (extension.generatePluginDescriptor.get()) {
+        val generatePluginDescriptor =
+            if (cobaltConfigured) cobalt.generatePluginDescriptor else allay.generatePluginDescriptor
+        val plugin = if (cobaltConfigured) cobalt.plugin else allay.plugin
+        if (generatePluginDescriptor.get()) {
             val generatePluginDescriptorTask =
                 project.tasks.register<GeneratePluginDescriptorTask>("generatePluginDescriptor") {
                     outputFile.set(project.layout.buildDirectory.file("resources/main/plugin.json"))
 
-                    pluginEntrance.set(extension.plugin.entrance)
-                    pluginName.set(extension.plugin.name)
-                    pluginVersion.set(extension.plugin.version)
-                    pluginAuthors.set(extension.plugin.authors)
-                    pluginApiVersion.set(extension.plugin.apiVersion)
-                    pluginDescription.set(extension.plugin.description)
-                    pluginDependencies.set(extension.plugin.dependencies)
-                    pluginWebsite.set(extension.plugin.website)
+                    pluginEntrance.set(plugin.entrance)
+                    pluginName.set(plugin.name)
+                    pluginVersion.set(plugin.version)
+                    pluginAuthors.set(plugin.authors)
+                    pluginApiVersion.set(plugin.apiVersion)
+                    pluginDescription.set(plugin.description)
+                    pluginDependencies.set(plugin.dependencies)
+                    pluginWebsite.set(plugin.website)
 
                     projectName.set(project.name)
                     projectVersion.set(project.version.toString())

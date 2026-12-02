@@ -12,9 +12,8 @@ class CobaltGradlePluginTest {
     fun `Cobalt API mode uses the API module`() {
         val output = printCompileOnlyDependencies(
             """
-            allay {
-                api = "0.30.0"
-                cobaltApiVersion = "0.1.0"
+            cobalt {
+                api = "0.1.0"
             }
             """.trimIndent(),
         )
@@ -27,8 +26,8 @@ class CobaltGradlePluginTest {
     fun `Cobalt server mode uses the server module`() {
         val output = printCompileOnlyDependencies(
             """
-            allay {
-                cobaltApiVersion = "0.1.0"
+            cobalt {
+                api = "0.1.0"
                 apiOnly = false
             }
             """.trimIndent(),
@@ -41,8 +40,8 @@ class CobaltGradlePluginTest {
     fun `Cobalt server mode honors the configured server version`() {
         val output = printCompileOnlyDependencies(
             """
-            allay {
-                cobaltApiVersion = "0.1.0"
+            cobalt {
+                api = "0.1.0"
                 apiOnly = false
                 server = "0.2.0"
             }
@@ -50,6 +49,23 @@ class CobaltGradlePluginTest {
         )
 
         assertContains(output, "com.github.unearthlycats.Cobalt:server:0.2.0")
+    }
+
+    @Test
+    fun `Cobalt and Allay targets cannot be configured together`() {
+        val output = printCompileOnlyDependencies(
+            """
+            allay {
+                api = "0.17.0"
+            }
+            cobalt {
+                api = "0.1.0"
+            }
+            """.trimIndent(),
+            expectFailure = true,
+        )
+
+        assertContains(output, "Configure either allay or cobalt dependencies, not both.")
     }
 
     @Test
@@ -66,7 +82,7 @@ class CobaltGradlePluginTest {
         assertFalse(output.contains("com.github.unearthlycats.Cobalt:"))
     }
 
-    private fun printCompileOnlyDependencies(extension: String): String {
+    private fun printCompileOnlyDependencies(extension: String, expectFailure: Boolean = false): String {
         val projectDir = Files.createTempDirectory("cobaltgradle-test").toFile()
 
         try {
@@ -91,12 +107,12 @@ class CobaltGradlePluginTest {
                 """.trimIndent(),
             )
 
-            return GradleRunner.create()
+            val runner = GradleRunner.create()
                 .withProjectDir(projectDir)
                 .withPluginClasspath()
                 .withArguments("printCompileOnly")
-                .build()
-                .output
+
+            return if (expectFailure) runner.buildAndFail().output else runner.build().output
         } finally {
             projectDir.deleteRecursively()
         }

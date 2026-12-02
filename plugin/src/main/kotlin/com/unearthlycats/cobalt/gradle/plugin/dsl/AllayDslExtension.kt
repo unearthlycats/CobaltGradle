@@ -9,7 +9,6 @@ abstract class AllayDslExtension @Inject constructor(objects: ObjectFactory) {
     val api: Property<String> = objects.property(String::class.java)
     val server: Property<String> = objects.property(String::class.java).convention("+")
     val apiOnly: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
-    val cobaltApiVersion: Property<String> = objects.property(String::class.java)
 
     val generatePluginDescriptor: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
 
